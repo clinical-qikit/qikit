@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The Excel add-in's proportion funnel limits stop at 1 too.** The engine's `p` and
+  `pp` funnels now cap their upper contours at 1, as `funnel()` has since 1.4.5; an
+  over-dispersed `pp` funnel whose spread fell back to the normal formula drew limits
+  up to 2.34. Signals and p-values are unchanged (no proportion lies beyond a limit of
+  1), and `u`, `up`, `oe` and `oep` are untouched.
+
+### Tests
+
+- The proportion-funnel cap test now also covers `limits()`, both contours, the lower
+  bound, unchanged p-values and signals, and that count funnels stay uncapped; the
+  Excel engine has a matching test.
+
 ### Documentation
 
 - **A documentation site** at https://clinical-qikit.github.io/qikit/docs/: the guide,

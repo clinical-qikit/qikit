@@ -387,7 +387,8 @@ function mixtureFunnelPair(
 
   const s = cl * (1.0 - cl) / tau2 - 1.0;
   if (!(s > 0)) {
-    // No beta distribution has this mean and variance; fall back to [1, eq. 11].
+    // No beta distribution has this mean and variance; fall back to [1, eq. 11]
+    // (FUNNEL_CHARTS.pp's capUcl and floorLcl keep it between 0 and 1).
     if (diag) diag.normal = true;
     for (const ei of e) {
       const half = z * Math.sqrt(cl * (1.0 - cl) / (ei > 0 ? ei : NaN) + tau2);
@@ -632,7 +633,7 @@ export const FUNNEL_CHARTS: Record<string, ChartSpec> = {
       binomialFunnelPair(cl, n, ...OUTER, diag),
     limits95: (cl, _y, n, _mask, _subN, _sBar, _sigmaHat, _lm, _tau2, diag) =>
       binomialFunnelPair(cl, n, ...INNER, diag),
-    needsN: true, isAttribute: true, floorLcl: true, family: 'binomial'
+    needsN: true, isAttribute: true, floorLcl: true, capUcl: 1, family: 'binomial'
   },
   pp: {
     center: weightedCenter,
@@ -640,7 +641,7 @@ export const FUNNEL_CHARTS: Record<string, ChartSpec> = {
       mixtureFunnelPair(cl, n, tau2 ?? 0, 'binomial', ...OUTER, diag),
     limits95: (cl, _y, n, _mask, _subN, _sBar, _sigmaHat, _lm, tau2, diag) =>
       mixtureFunnelPair(cl, n, tau2 ?? 0, 'binomial', ...INNER, diag),
-    needsN: true, isAttribute: true, floorLcl: true, family: 'binomial', adjusted: true
+    needsN: true, isAttribute: true, floorLcl: true, capUcl: 1, family: 'binomial', adjusted: true
   },
   u: {
     center: weightedCenter,

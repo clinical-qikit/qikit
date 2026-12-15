@@ -152,3 +152,30 @@ describe('adjusted funnels', () => {
     expect(x100.data[0].ucl).toBeCloseTo(base.data[0].ucl * 100, 9);
   });
 });
+
+describe('proportion funnel limits stop at 1', () => {
+  // Mirrors test_proportion_funnel_limits_stop_at_one in tests/test_properties.py:
+  // τ² exceeds θ₀(1 − θ₀), so no beta has this spread and [1] eq. 11's symmetric
+  // normal limits are drawn; unclamped, their upper contours reached 2.34 and 1.59.
+  const PROPS = { y: [1, 1, 0], n: [1, 1, 5], funnel: true, tauMethod: 'spiegelhalter' as const };
+
+  test('pp normal fallback is capped at 1 on both contours; signals unchanged', () => {
+    const r = compute({ ...PROPS, chart: 'pp' });
+    expect(r.summary.limit_method).toBe('normal');
+    const tau = r.summary.dispersion_tau as number;
+    const cl = r.data[0].cl;
+    expect(tau * tau).toBeGreaterThan(cl * (1 - cl));
+    for (const d of r.data) {
+      expect(d.ucl).toBe(1);
+      expect(d.ucl_95).toBe(1);
+      expect(d.lcl).toBeGreaterThanOrEqual(0);
+      expect(d.lcl_95).toBeGreaterThanOrEqual(0);
+      expect(d.sigma_signal).toBe(false);   // y = 1 is not beyond a limit of 1
+    }
+  });
+
+  test('count funnels keep limits above 1', () => {
+    const r = compute({ ...PROPS, chart: 'up' });
+    expect(r.data.some(d => d.ucl > 1)).toBe(true);
+  });
+});
