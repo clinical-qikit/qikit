@@ -475,8 +475,43 @@ def test_proportion_funnel_limits_stop_at_one():
     than any beta distribution allows fall back to the normal limits of eq. 11, whose
     upper contour reached 2.34 for a proportion. It is now capped at 1, as the lower is
     at 0."""
+    from qikit._funnel.pipeline import _beyond
+    from qikit.core.contours import DEFAULT_LEVELS, _mixture_funnel_pair, beta_params, contour
+
     r = funnel(y=[1, 1, 0], n=[1, 1, 5], unit=["a", "b", "c"], measure="proportion",
                overdispersion=True)
+    cl, tau2 = r.summary["center"], r.summary["tau"] ** 2
+    assert beta_params(cl, tau2) is None            # τ² too large for any beta
     assert r.summary["limit_method"] == "normal"
-    for col in ("upper_outlier", "upper_alert"):
-        assert (r.data[col] <= 1.0).all()
+
+    # Unclamped, eq. 11 runs past 1 on both contours; that is the case being pinned.
+    n = r.data["denominator"].to_numpy(dtype=float)
+    raw = [_mixture_funnel_pair(cl, n, tau2, "binomial", *contour(c)) for c in DEFAULT_LEVELS]
+    assert all((ucl > 1.0).all() for ucl, _ in raw)
+
+    cols = ("lower_outlier", "upper_outlier", "lower_alert", "upper_alert")
+    for frame in (r.data, r.limits(), r.limits(n=[1, 5, 100, 10_000])):
+        vals = frame[list(cols)].to_numpy(dtype=float)
+        assert ((vals >= 0.0) & (vals <= 1.0)).all()
+    assert (r.data["upper_outlier"] == 1.0).all() and (r.data["upper_alert"] == 1.0).all()
+
+    # Only the drawn boundary moves: p-values are the model's, and the flags are the
+    # same whether read off the clamped or the unclamped contours (y never exceeds 1).
+    fdr = funnel(y=[1, 1, 0], n=[1, 1, 5], unit=["a", "b", "c"], measure="proportion",
+                 overdispersion=True, signal="fdr")
+    np.testing.assert_array_equal(r.data["p_value"], fdr.data["p_value"])
+    y = r.data["y"].to_numpy(dtype=float)
+    (ucl, lcl), (ucl95, lcl95) = raw
+    outlier = _beyond(y, ucl, np.maximum(lcl, 0.0), "both")
+    alert = _beyond(y, ucl95, np.maximum(lcl95, 0.0), "both") & ~outlier
+    expected = np.where(outlier, "outlier", np.where(alert, "alert", "none"))
+    np.testing.assert_array_equal(r.data["signal"].to_numpy(), expected)
+    assert (r.data["signal"] == "none").all()       # y = 1 is not beyond a limit of 1
+
+
+def test_count_funnel_limits_are_not_capped_at_one():
+    """The cap is a proportion's boundary only: rates and O/E ratios run past 1."""
+    from qikit.core.contours import funnel_contours
+
+    lim = funnel_contours("poisson", 0.9, np.array([1.0, 5.0]), tau2=0.5)
+    assert (lim.ucl > 1.0).all() and (lim.ucl_95 > 1.0).all()
